@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Tiempo · Repartidor</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<style>
+:root{--bg:#161617;--panel:#1f2022;--line:#34363a;--tx:#ececee;--mut:#9aa3ad;--red:#d32b27;--gris:#c9d1da}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+header img{height:38px;border-radius:50%}header b{flex:1;font-style:italic}
+main{padding:16px;max-width:520px;margin:auto}
+h2{font-style:italic;font-size:18px}
+.btn,.big{background:var(--red);color:#fff;border:0;border-radius:8px;padding:12px 16px;font-weight:700;cursor:pointer;font:inherit}
+.btn.arrival{background:#1f6f3a}
+.arrival-sent{color:#3fb950;font-weight:700}
+.big{width:100%;padding:18px;font-size:18px;background:var(--panel);border:2px solid var(--line)}
+.big.on{background:#1f6f3a;border-color:#3fb950}
+.lnk{background:none;border:0;color:var(--gris);cursor:pointer;padding:8px;font:inherit}
+.mut{color:var(--mut)}.err{color:#ff8a86;min-height:1.2em}.ok{color:#3fb950;font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.card p{margin:6px 0}.cobro{font-weight:700;color:var(--gris)}
+.acc{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.history-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.history-tabs button{background:none;border:1px solid var(--line);border-radius:8px;color:var(--mut);padding:6px 10px;cursor:pointer;font:inherit}
+.history-tabs button.on{color:var(--tx);border-color:#3fb950}
+.history-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.history-table{width:100%;min-width:540px;border-collapse:collapse;font-size:14px}
+.history-table th,.history-table td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.history-table th{color:var(--mut);font-weight:500;background:var(--panel)}
+.history-table tr:last-child td{border-bottom:0}
+.history-result{font-weight:700}
+.location-debug{position:fixed;right:8px;bottom:8px;z-index:30;width:min(58vw,260px);max-height:120px;overflow:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:6px;background:rgba(22,22,23,.94);color:var(--mut);font:10px/1.35 monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+a{color:var(--gris)}
+input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;color:var(--tx);font:inherit}
+label{display:grid;gap:4px;color:var(--mut);font-size:13px;margin-bottom:12px;text-align:left}
+.login{max-width:340px;margin:8vh auto;padding:24px;text-align:center}.login img{width:110px;border-radius:50%}
+.login .btn{width:100%}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gris);outline-offset:2px}
+[hidden]{display:none!important}
+.menu-toggle{display:grid;place-items:center;width:42px;height:42px;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--tx)}
+.menu-toggle svg{width:24px;height:24px}
+.drawer-backdrop{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.62);opacity:0;pointer-events:none;transition:opacity .2s ease}
+.drawer-backdrop.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;inset:0 auto 0 0;z-index:21;display:flex;flex-direction:column;width:min(84vw,320px);padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:var(--panel);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .22s ease;touch-action:pan-y;overflow:hidden}
+.drawer.open{transform:translateX(0)}
+.drawer-head{display:flex;align-items:center;gap:12px;padding:6px 0 18px;border-bottom:1px solid var(--line);flex-shrink:0}
+.drawer-head img{width:42px;height:42px;border-radius:50%}
+.drawer-head b{flex:1}
+.drawer-nav{display:grid;gap:6px;padding:16px 0;flex:1;min-height:0;overflow-y:auto;align-content:start}
+.drawer-nav button,.drawer-logout{width:100%;padding:12px;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--tx);font:inherit}
+.drawer-nav button:active,.drawer-nav button:focus-visible,.drawer-logout:active{background:#34363a}
+.drawer-logout{margin-top:0;flex-shrink:0;color:#ff8a86}
+.view-back{margin:0 0 8px;padding:8px 0;border:0;background:transparent;color:var(--gris);font:inherit}
+.view-card{max-width:520px;margin:12px auto;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.view-card h2{margin-top:0}
+.view-card form{display:grid;gap:8px}
+.view-card .btn{width:100%;margin-top:4px}
+.view-status{min-height:1.4em}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip-asignado{background:#16304a;color:#7fc0ff}
+.chip-local{background:#4a3a0f;color:#f0b429}
+.chip-recorrido{background:#4a2c10;color:#ffa45c}
+.chip-relevo{background:#4a1614;color:#ff8a86}
+.saludo{margin:2px 0 14px}
+.saludo b{display:block;font-size:22px}
+.sol{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.sol-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:17px}
+.fila{display:flex;gap:12px;align-items:flex-start;padding:8px 0}
+.fila .punto{flex:none;width:14px;height:14px;margin-top:5px;border-radius:50%;background:var(--gris)}
+.fila .punto.entrega{border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#f0b429}
+.fila-txt{min-width:0;flex:1}
+.fila-txt b{display:block}
+.fila-txt span,.fila-txt .dir{color:var(--mut);overflow-wrap:anywhere}
+.dir-form{display:flex;gap:8px;margin-top:6px}
+.dir-form input{flex:1;min-width:0;padding:10px}
+.dir-form .btn{padding:10px 14px;white-space:nowrap}
+.dir-ok{color:#3fb950;font-size:13px;min-height:1.2em;margin:4px 0 0}
+.acc-fila{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.principal{flex:1;min-height:56px;border:0;border-radius:12px;color:#111;font:inherit;font-weight:800;font-size:17px;cursor:pointer;background:#58a6ff}
+.principal.local{background:#f0b429}
+.principal.retiro{background:#ffa45c}
+.principal.entrega{background:#3fb950}
+.principal.relevo{background:#ff8a86}
+.principal:disabled{opacity:.6}
+.sec{flex:none;display:grid;place-items:center;min-width:64px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:#2a2c2f;color:var(--tx);text-decoration:none;font-size:13px;text-align:center;cursor:pointer}
+.sec.off{opacity:.4;pointer-events:none}
+.sec span{display:block;font-size:20px;line-height:1.2}
+.lnk-chico{display:block;margin:8px auto 0;font-size:14px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;display:grid;justify-items:center;gap:2px;padding:9px 4px 8px;border:0;background:none;color:var(--mut);font:inherit;font-size:12px;cursor:pointer}
+.tabbar button.on{color:#3fb950}
+.tabbar svg{width:24px;height:24px}
+main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.hist-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.hist-tabs button{background:none;border:1px solid var(--line);border-radius:999px;color:var(--mut);padding:8px 14px;cursor:pointer;font:inherit}
+.hist-tabs button.on{color:var(--tx);border-color:#3fb950;background:#17261c}
+.hist-dia{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.hist-dia input{width:auto;flex:1}
+.entrega-item{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.entrega-item b{display:block}
+.entrega-item time{flex:none;font-weight:700;color:#3fb950}
+.vacio{padding:28px 12px;text-align:center;color:var(--mut)}
+.ajuste{display:flex;justify-content:space-between;align-items:center;width:100%;padding:16px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.ajuste.peligro{color:#ff8a86}
+.pref{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pref:last-child{border-bottom:0}
+.pref small{display:block;color:var(--mut)}
+.pref input[type=checkbox]{width:24px;height:24px;flex:none}
+.pref select{width:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;color:var(--tx);font:inherit}
+.pasos{padding-left:20px}.pasos li{margin:8px 0}
+.modal-fondo{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.7)}
+.modal{max-width:420px;width:100%;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.modal .btn{width:100%;margin-top:10px}
+.pw{display:flex;gap:6px;align-items:center}
+.pw input{flex:1;min-width:0}
+.pw .lnk{flex:none;padding:8px 10px}
+.chk{display:flex;align-items:center;gap:8px}
+.chk input{width:auto}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.__appReady = false;
+window.mostrarErrorInicio = mensaje => {
+  const app = document.getElementById('app');
+  if (!app) return;
+  app.innerHTML = '';
+  const main = document.createElement('main');
+  const card = document.createElement('article');
+  const titulo = document.createElement('b');
+  const detalle = document.createElement('p');
+  const ayuda = document.createElement('p');
+  card.className = 'card';
+  titulo.textContent = 'No se pudo iniciar la app';
+  detalle.className = 'err';
+  detalle.textContent = String(mensaje || 'Error desconocido').slice(0, 300);
+  ayuda.className = 'mut';
+  ayuda.textContent = 'Tomá una captura de este mensaje para revisar el problema.';
+  card.append(titulo, detalle, ayuda);
+  main.appendChild(card);
+  app.appendChild(main);
+};
+window.addEventListener('error', event => {
+  if (window.__appReady) return;
+  window.mostrarErrorInicio(event.message || 'Error al cargar un recurso de la app.');
+});
+window.addEventListener('unhandledrejection', event => {
+  if (window.__appReady) return;
+  const error = event.reason;
+  window.mostrarErrorInicio(error && error.message ? error.message : String(error));
+});
+</script>
+<script>
+let db;
+try {
+  db = supabase.createClient(SUPABASE_URL.trim(), SUPABASE_KEY.trim(), {
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false
+    }
+  });
+}
+catch (e) { document.getElementById('app').innerHTML = '<main><p class="mut">Falta configurar Supabase en config.js.</p></main>'; throw e; }
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + Number(n || 0).toLocaleString('es-AR');
+const fechaHora = v => v ? new Date(v).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+function actualizarDebugUbicacion() {
+  const salida = $('#debug-ubicacion');
+  if (!salida) return;
+  try {
+    salida.textContent = localStorage.getItem('dbg') || '[]';
+  } catch (error) {
+    salida.textContent = 'No se pudo leer dbg';
+    console.warn('No se pudo leer el log de callbacks de ubicación.', error);
+  }
+}
+function registrarCallbackUbicacion() {
+  let registros = [];
+  try {
+    const guardados = JSON.parse(localStorage.getItem('dbg') || '[]');
+    if (Array.isArray(guardados)) registros = guardados;
+  } catch (error) {
+    console.warn('El log de callbacks de ubicación no es JSON válido; se reiniciará.', error);
+  }
+  registros.push(new Date().toISOString().slice(11, 19));
+  try {
+    localStorage.setItem('dbg', JSON.stringify(registros.slice(-200)));
+  } catch (error) {
+    console.warn('No se pudo guardar el log de callbacks de ubicación.', error);
+  }
+  actualizarDebugUbicacion();
+}
+function enlaceMapsDe(texto) {
+  const urls = String(texto || '').match(/https?:\/\/[^\s<>"']+/gi) || [];
+  for (const original of urls) {
+    const enlace = original.replace(/[),.;!?]+$/, '');
+    const partes = enlace.match(/^https:\/\/([^/?#]+)(\/[^?#]*)?/i);
+    if (!partes) continue;
+    const host = partes[1].toLowerCase(), ruta = (partes[2] || '/').toLowerCase();
+    const googleDomain = host === 'google.com' || host.endsWith('.google.com') || /^([a-z0-9-]+\.)*google\.[a-z]{2,}(?:\.[a-z]{2})?$/.test(host);
+    if (
+      host === 'maps.app.goo.gl' ||
+      (host === 'goo.gl' && ruta.startsWith('/maps')) ||
+      host === 'maps.google.com' ||
+      (googleDomain && ruta.startsWith('/maps'))
+    ) return enlace;
+  }
+  return '';
+}
+const capacitor = window.Capacitor;
+const esNativo = !!(capacitor && capacitor.isNativePlatform && capacitor.isNativePlatform());
+const registerPlugin = esNativo && typeof capacitor.registerPlugin === 'function'
+  ? name => capacitor.registerPlugin(name)
+  : null;
+const LocalNotifications = registerPlugin ? registerPlugin('LocalNotifications') : null;
+const PushNotifications = registerPlugin ? registerPlugin('PushNotifications') : null;
+const INTERVALO_ENVIO_UBICACION_ANDROID = 20000;
+let vistos = null, solicitudesVistas = null, miRepartidorId = null, conectado = false, watch = null, envio = null, pos = null, refresco = null, lock = null,
+  pushToken = null, pushListenersInstalados = false, envioEnCurso = false, envioPendiente = false,
+  envioActual = null, eventosReanudacionInstalados = false;
+let ultimoEnvioUbicacionAndroid = 0;
+const SIG = { asignado: ['en_camino', 'Retiré el pedido'], retirado: ['entregado', 'Entregado'], en_camino: ['entregado', 'Entregado'] };
+let historialFiltro = 'todas';
+const claveConexion = id => `atiempo.repartidor.conectado.${id}`;
+
+const CLAVE_RECORDAR = 'atiempo.recordar', CLAVE_EMAIL = 'atiempo.email', CLAVE_SESION = 'atiempo.sesionActiva';
+const leerLS = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const guardarLS = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const sesionCaducada = () => {
+  try { return leerLS(CLAVE_RECORDAR) === 'no' && !sessionStorage.getItem(CLAVE_SESION); }
+  catch (e) { return false; }
+};
+function marcarSesionActiva() { try { sessionStorage.setItem(CLAVE_SESION, '1'); } catch (e) {} }
+function conectarMostrarClave() {
+  const campo = $('#pw'), boton = $('#ver');
+  boton.onclick = () => {
+    const ver = campo.type === 'password';
+    campo.type = ver ? 'text' : 'password';
+    boton.textContent = ver ? 'Ocultar' : 'Mostrar';
+    boton.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    boton.setAttribute('aria-pressed', String(ver));
+  };
+}
+
+async function init() {
+  const { data: { session }, error: sessionError } = await db.auth.getSession();
+  if (sessionError) {
+    await db.auth.signOut();
+    login('No se pudo recuperar la sesión. Volvé a ingresar.');
+    return;
+  }
+  if (!session) {
+    login();
+    return;
+  }
+  const { error: userError } = await db.auth.getUser();
+  if (userError) {
+    await db.auth.signOut();
+    login('La sesión venció o dejó de ser válida. Volvé a ingresar.');
+    return;
+  }
+  panel();
+}
+
+function login(msg = '') {
+  app.innerHTML = `<div class="login"><img src="logo.png" alt="A Tiempo"><h2>Repartidores</h2>
+    <label>Email<input id="em" type="email" autocomplete="username"></label>
+    <label>Contraseña<input id="pw" type="password" autocomplete="current-password"></label>
+    <p class="err" id="le">${esc(msg)}</p><button class="btn" id="in">Ingresar</button><p class="mut" style="font-size:13px;margin:14px 0 0">¿No tenés acceso? Pedíselo a A Tiempo.</p></div>`;
+  const cred = () => ({ email: $('#em').value.trim(), password: $('#pw').value });
+  $('#in').onclick = async () => {
+    $('#in').disabled = true;
+    const { error } = await db.auth.signInWithPassword(cred());
+    if (error) {
+      $('#le').textContent = error.status === 401
+        ? 'No se pudo autorizar la sesión. Revisá tu cuenta o intentá nuevamente.'
+        : 'Email o contraseña incorrectos';
+      $('#in').disabled = false;
+      return;
+    }
+    const { error: userError } = await db.auth.getUser();
+    if (userError) {
+      await db.auth.signOut();
+      $('#le').textContent = 'La sesión no pudo validarse. Intentá ingresar nuevamente.';
+      $('#in').disabled = false;
+      return;
+    }
+    panel();
+  };
+}
+
+const ICONOS = {
+  inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
+  historial: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
+};
+const PREF_CLAVE = 'atiempo.repartidor.preferencias';
+const preferencias = { confirmarEstados: true, navegacion: 'maps' };
+try { Object.assign(preferencias, JSON.parse(localStorage.getItem(PREF_CLAVE) || '{}')); } catch (error) {}
+const guardarPreferencias = () => { try { localStorage.setItem(PREF_CLAVE, JSON.stringify(preferencias)); } catch (error) {} };
+const CLAVE_GUIA = 'atiempo.repartidor.guiaSegundoPlano';
+const borradores = new Map();
+let miPerfil = null, vistaActual = 'inicio';
+
+function enlaceNavegacion({ lat, lng, direccion }) {
+  const ciudad = typeof CIUDAD !== 'undefined' ? CIUDAD : '';
+  const texto = direccion ? [direccion, ciudad].filter(Boolean).join(', ') : '';
+  const coordenadas = lat != null && lng != null;
+  if (preferencias.navegacion === 'waze') {
+    if (coordenadas) return `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+    return texto ? `https://waze.com/ul?q=${encodeURIComponent(texto)}&navigate=yes` : '';
+  }
+  const destino = coordenadas ? `${lat},${lng}` : texto;
+  return destino ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destino) : '';
+}
+
+function panel() {
+  app.innerHTML = `<header><img src="logo.png" alt="A Tiempo"><b id="titulo-vista">Repartidor</b></header>
+    <main id="inicio"><div class="saludo" id="saludo"></div>
+      <button class="big" id="con">Conectarme</button><p class="mut" id="st">Desconectado</p>
+      <div id="servicios"><p class="mut">Cargando solicitudes…</p></div>
+      <section id="ped-seccion" hidden><h2 style="margin-top:24px">Pedidos asignados</h2><div id="ped"></div></section></main>
+    <main id="vista" hidden></main>
+    <nav class="tabbar" aria-label="Secciones">
+      <button type="button" data-tab="inicio" class="on" aria-current="page">${ICONOS.inicio}Inicio</button>
+      <button type="button" data-tab="historial">${ICONOS.historial}Historial</button>
+      <button type="button" data-tab="ajustes">${ICONOS.ajustes}Ajustes</button>
+    </nav>`;
+
+  actualizarDebugUbicacion();
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => cambiarVista(b.dataset.tab));
+  $('#con').onclick = () => conectado ? desconectar() : conectar();
+  if (!eventosReanudacionInstalados) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !miRepartidorId) return;
+      cargar();
+      if (conectado) enviar();
+    });
+    eventosReanudacionInstalados = true;
+  }
+  vistaActual = 'inicio';
+  // mi_repartidor() devuelve solo mi id (select('id') fallaba si el relevo dejaba ver a otro repartidor)
+  db.rpc('mi_repartidor').then(async ({ data, error }) => {
+    if (error || !data) {
+      const detalle = error && error.code === '42501'
+        ? 'Permiso denegado en Supabase (mi_repartidor). Revisá los permisos y políticas RLS.'
+        : (error ? error.message : 'Tu cuenta no está asociada a un repartidor activo.');
+      $('#servicios').innerHTML = `<p class="err">${esc(detalle)}</p>`;
+      return;
+    }
+    miRepartidorId = data;
+    db.from('repartidores').select('nombre,telefono,vehiculo').eq('id', miRepartidorId).maybeSingle().then(({ data: perfilRep }) => {
+      miPerfil = perfilRep || null;
+      const saludo = $('#saludo');
+      if (saludo) saludo.innerHTML = `<b>Hola, ${esc(((miPerfil && miPerfil.nombre) || '').split(' ')[0] || 'repartidor')}</b><span class="mut">Bienvenido de nuevo</span>`;
+    });
+    if (localStorage.getItem(claveConexion(miRepartidorId)) === 'true') {
+      try {
+        if (esNativo) {
+          const modulo = window.TSBG;
+          const BG = modulo && (modulo.default || modulo.BackgroundGeolocation);
+          if (BG) await BG.stop();
+          if (suscripcionHttp) {
+            try { suscripcionHttp.remove(); } catch (error) {}
+            suscripcionHttp = null;
+          }
+          try { await db.rpc('revocar_token_ubicacion'); } catch (error) {
+            console.warn('No se pudo revocar el token anterior al reiniciar.', error);
+          }
+        }
+        const { error: cierreError } = await db.rpc('actualizar_ubicacion', { p_conectado: false });
+        if (cierreError) throw cierreError;
+        localStorage.removeItem(claveConexion(miRepartidorId));
+        $('#st').textContent = 'El seguimiento se detuvo al reiniciar la app. Volvé a conectarte para reanudarlo.';
+      } catch (error) {
+        $('#st').textContent = 'No se pudo cerrar el seguimiento anterior: ' + (error.message || String(error));
+      }
+    }
+    cargar();
+    refresco = setInterval(cargar, 15000);
+    await configurarPush();
+  });
+}
+
+async function cerrarSesion() {
+  clearInterval(refresco);
+  await desconectar();
+  await quitarTokenPush();
+  await db.auth.signOut();
+  miRepartidorId = null;
+  miPerfil = null;
+  login();
+}
+
+const TITULOS = {
+  inicio: 'Repartidor', historial: 'Historial', ajustes: 'Ajustes', perfil: 'Perfil y contraseña',
+  notificaciones: 'Notificaciones', ubicacion: 'Ubicación y segundo plano', preferencias: 'Preferencias', ayuda: 'Ayuda'
+};
+
+function cambiarVista(nombre) {
+  const inicio = $('#inicio'), vista = $('#vista');
+  if (!inicio || !vista) return;
+  vistaActual = nombre;
+  const tab = ['inicio', 'historial'].includes(nombre) ? nombre : 'ajustes';
+  document.querySelectorAll('[data-tab]').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('#titulo-vista').textContent = TITULOS[nombre] || 'Repartidor';
+  window.scrollTo({ top: 0 });
+  if (nombre === 'inicio') {
+    vista.hidden = true;
+    inicio.hidden = false;
+    return;
+  }
+  inicio.hidden = true;
+  vista.hidden = false;
+  const volver = '<button class="view-back" type="button" data-volver>← Ajustes</button>';
+
+  if (nombre === 'historial') {
+    abrirHistorial(vista);
+  } else if (nombre === 'ajustes') {
+    vista.innerHTML = `<h2>Ajustes</h2>
+      <button class="ajuste" type="button" data-ir="perfil">Perfil y contraseña <span aria-hidden="true">›</span></button>
+      <button class="ajuste" type="button" data-ir="preferencias">Preferencias <span aria-hidden="true">›</span></button>
+      <button class="ajuste" type="button" data-ir="notificaciones">Notificaciones <span aria-hidden="true">›</span></button>
+      <button class="ajuste" type="button" data-ir="ubicacion">Ubicación y segundo plano <span aria-hidden="true">›</span></button>
+      <button class="ajuste" type="button" data-ir="ayuda">Ayuda <span aria-hidden="true">›</span></button>
+      <button class="ajuste peligro" type="button" id="out">Cerrar sesión</button>`;
+    vista.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => cambiarVista(b.dataset.ir));
+    $('#out').onclick = cerrarSesion;
+  } else if (nombre === 'perfil') {
+    const p = miPerfil || {};
+    vista.innerHTML = `${volver}
+      <section class="view-card"><h2>Perfil</h2>
+        <p><b>${esc(p.nombre || 'Repartidor')}</b></p>
+        <p class="mut">${p.telefono ? 'Teléfono: ' + esc(p.telefono) + ' · ' : ''}${p.vehiculo ? 'Vehículo: ' + esc(p.vehiculo) : ''}</p>
+        <p class="mut">El teléfono y el vehículo se administran desde A Tiempo.</p>
+        <p id="perfil-email" class="mut">Cargando cuenta…</p>
+        <h3>Cambiar contraseña</h3>
+        <form id="form-contrasena">
+          <label>Contraseña actual<input id="pass-actual" type="password" autocomplete="current-password" required></label>
+          <label>Nueva contraseña<input id="pass-nueva" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>Repetir nueva contraseña<input id="pass-confirmar" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button class="btn" type="submit">Guardar contraseña</button>
+          <p id="pass-mensaje" class="view-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>`;
+    db.auth.getUser().then(({ data, error }) => {
+      const email = $('#perfil-email');
+      if (!email) return;
+      email.textContent = error ? 'No se pudo cargar la cuenta: ' + error.message : 'Cuenta: ' + (data.user?.email || 'sin email');
+    });
+    $('#form-contrasena').onsubmit = guardarCambioContrasena;
+  } else if (nombre === 'preferencias') {
+    vista.innerHTML = `${volver}
+      <section class="view-card"><h2>Preferencias</h2>
+        <label class="pref" for="pref-confirmar"><span>Confirmar los cambios de estado<small>Pregunta antes de avisar llegada, retiro o relevo. "Entregué" y ceder siempre piden confirmación.</small></span>
+          <input id="pref-confirmar" type="checkbox" ${preferencias.confirmarEstados ? 'checked' : ''}></label>
+        <label class="pref" for="pref-nav"><span>App de navegación<small>Se usa con el botón Navegar.</small></span>
+          <select id="pref-nav"><option value="maps" ${preferencias.navegacion === 'maps' ? 'selected' : ''}>Google Maps</option><option value="waze" ${preferencias.navegacion === 'waze' ? 'selected' : ''}>Waze</option></select></label>
+      </section>`;
+    $('#pref-confirmar').onchange = e => { preferencias.confirmarEstados = e.target.checked; guardarPreferencias(); };
+    $('#pref-nav').onchange = e => { preferencias.navegacion = e.target.value; guardarPreferencias(); };
+  } else if (nombre === 'notificaciones') {
+    vista.innerHTML = `${volver}
+      <section class="view-card"><h2>Notificaciones</h2>
+        <p id="estado-notificaciones" class="view-status" role="status" aria-live="polite">Consultando permiso…</p>
+        <p class="mut">Recibís avisos de asignaciones, cambios, cancelaciones y recordatorios de retiro.</p>
+        <button class="btn" id="activar-notificaciones" type="button">Habilitar notificaciones</button>
+        <p class="mut">Si Android no vuelve a mostrar el permiso, abrí Ajustes → Apps → A Tiempo Repartidor → Notificaciones.</p>
+      </section>`;
+    $('#activar-notificaciones').onclick = habilitarNotificaciones;
+    actualizarEstadoNotificaciones();
+  } else if (nombre === 'ubicacion') {
+    vista.innerHTML = `${volver}
+      <section class="view-card"><h2>Ubicación y segundo plano</h2>
+        <p class="view-status ${conectado ? 'ok' : 'mut'}">${conectado ? 'Conectado: se comparte tu ubicación.' : 'Desconectado: no se comparte tu ubicación.'}</p>
+        <p>Para que te asignemos pedidos y el administrador vea tu ubicación con la pantalla apagada, dejá la app siempre activa:</p>
+        <ol class="pasos">
+          <li><b>Ubicación:</b> en los permisos de la app elegí <b>"Permitir todo el tiempo"</b> y activá la ubicación precisa.</li>
+          <li><b>Batería:</b> Ajustes → Apps → A Tiempo → Batería → <b>"Sin restricciones"</b>.</li>
+          <li><b>Inicio automático / segundo plano</b> (Honor, Xiaomi, Huawei, Oppo, Vivo, Samsung): permitilo para A Tiempo. El nombre cambia según la marca.</li>
+          <li>No cierres la app deslizándola desde las apps recientes mientras estés conectado.</li>
+          <li>Mientras estés conectado vas a ver la notificación fija <b>"A Tiempo · ubicación activa"</b>: es normal y significa que el seguimiento sigue funcionando.</li>
+        </ol>
+        <p class="mut">Guía por marca: dontkillmyapp.com</p>
+      </section>`;
+  } else {
+    vista.innerHTML = `${volver}
+      <section class="view-card"><h2>Ayuda</h2>
+        <p>Para recibir solicitudes, activá las notificaciones y conectate desde Inicio.</p>
+        <p>Si la ubicación o las notificaciones no funcionan, revisá la guía de <b>Ubicación y segundo plano</b> y volvé a abrir la app.</p>
+        <p class="mut">Si necesitás más ayuda, contactá al administrador de A Tiempo.</p>
+      </section>`;
+  }
+  vista.querySelectorAll('[data-volver]').forEach(b => { b.onclick = () => cambiarVista('ajustes'); });
+}
+
+// Aviso previo (una sola vez por teléfono) para que la app pueda seguir activa en segundo plano
+function avisoSegundoPlano() {
+  if (!esNativo) return Promise.resolve(true);
+  let visto = false;
+  try { visto = localStorage.getItem(CLAVE_GUIA) === 'si'; } catch (error) {}
+  if (visto) return Promise.resolve(true);
+  return new Promise(resolver => {
+    const fondo = document.createElement('div');
+    fondo.className = 'modal-fondo';
+    fondo.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="guia-titulo">
+      <h2 id="guia-titulo" style="margin-top:0">Dejá la app siempre activa</h2>
+      <p>Permití que A Tiempo funcione siempre en segundo plano; si no, el administrador no va a poder ubicarte bien y vas a dejar de recibir pedidos con la pantalla apagada.</p>
+      <button class="btn" id="guia-ok" type="button">Entendido, conectarme</button>
+      <button class="lnk" id="guia-ver" type="button" style="width:100%">Ver cómo hacerlo</button></div>`;
+    document.body.appendChild(fondo);
+    const cerrar = continuar => {
+      try { localStorage.setItem(CLAVE_GUIA, 'si'); } catch (error) {}
+      fondo.remove();
+      resolver(continuar);
+    };
+    $('#guia-ok').onclick = () => cerrar(true);
+    $('#guia-ver').onclick = () => { cerrar(false); cambiarVista('ubicacion'); };
+  });
+}
+
+async function guardarCambioContrasena(event) {
+  event.preventDefault();
+  const form = $('#form-contrasena');
+  const actual = $('#pass-actual').value;
+  const nueva = $('#pass-nueva').value;
+  const confirmar = $('#pass-confirmar').value;
+  const mensaje = $('#pass-mensaje');
+  const boton = form.querySelector('button[type="submit"]');
+  if (nueva.length < 8) {
+    mensaje.textContent = 'La nueva contraseña debe tener al menos 8 caracteres.';
+    return;
+  }
+  if (nueva !== confirmar) {
+    mensaje.textContent = 'Las contraseñas nuevas no coinciden.';
+    return;
+  }
+
+  boton.disabled = true;
+  mensaje.textContent = 'Actualizando contraseña…';
+  try {
+    const { data, error: userError } = await db.auth.getUser();
+    if (userError) throw userError;
+    if (!data.user?.email) throw new Error('No se pudo identificar la cuenta.');
+    const { error: verifyError } = await db.auth.signInWithPassword({
+      email: data.user.email,
+      password: actual
+    });
+    if (verifyError) throw new Error('La contraseña actual no es correcta.');
+    const { error } = await db.auth.updateUser({ password: nueva });
+    if (error) throw error;
+    $('#form-contrasena').reset();
+    mensaje.textContent = 'La contraseña se actualizó correctamente.';
+  } catch (error) {
+    mensaje.textContent = error.message || 'No se pudo actualizar la contraseña.';
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+async function actualizarEstadoNotificaciones() {
+  const estado = $('#estado-notificaciones');
+  const boton = $('#activar-notificaciones');
+  if (!estado || !boton) return;
+  if (!esNativo || !LocalNotifications || !PushNotifications) {
+    estado.textContent = 'La configuración está disponible en la app Android.';
+    boton.disabled = true;
+    return;
+  }
+  try {
+    const { display } = await LocalNotifications.checkPermissions();
+    estado.textContent = display === 'granted'
+      ? 'Notificaciones habilitadas en este dispositivo.'
+      : 'Las notificaciones están deshabilitadas o requieren autorización.';
+    boton.textContent = display === 'granted' ? 'Registrar este dispositivo' : 'Solicitar permiso';
+  } catch (error) {
+    estado.textContent = 'No se pudo consultar el permiso: ' + (error.message || String(error));
+  }
+}
+
+async function habilitarNotificaciones(event) {
+  const boton = event.currentTarget;
+  const estado = $('#estado-notificaciones');
+  boton.disabled = true;
+  try {
+    const { display } = await LocalNotifications.requestPermissions();
+    if (display !== 'granted') {
+      estado.textContent = 'Permiso no concedido. Habilitalo desde los ajustes de Android.';
+      return;
+    }
+    const registrado = await configurarPush();
+    await actualizarEstadoNotificaciones();
+    estado.textContent = registrado
+      ? 'Permiso concedido y registro de notificaciones solicitado para este dispositivo.'
+      : 'El permiso está concedido, pero no se pudo registrar el dispositivo. Revisá la conexión e intentá de nuevo.';
+  } catch (error) {
+    estado.textContent = 'No se pudieron habilitar las notificaciones: ' + (error.message || String(error));
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+function informarEstadoPush(mensaje) {
+  const estado = $('#st');
+  if (estado) estado.textContent = mensaje;
+  const estadoNotificaciones = $('#estado-notificaciones');
+  if (estadoNotificaciones) estadoNotificaciones.textContent = mensaje;
+}
+
+async function guardarTokenPush(token) {
+  pushToken = token;
+  const { error } = await db.rpc('registrar_token_push_repartidor', { p_token: token });
+  if (error) informarEstadoPush('No se pudo registrar el dispositivo para notificaciones: ' + error.message);
+}
+
+async function quitarTokenPush() {
+  if (!esNativo || !pushToken) return;
+  const { error } = await db.rpc('quitar_token_push_repartidor', { p_token: pushToken });
+  if (error) {
+    alert('No se pudo desactivar el token de notificaciones: ' + error.message);
+    return;
+  }
+  pushToken = null;
+}
+
+async function configurarPush() {
+  if (!esNativo || !PushNotifications) return false;
+  try {
+    if (!pushListenersInstalados) {
+      await PushNotifications.addListener('registration', ({ value }) => {
+        guardarTokenPush(value).catch(error => {
+          informarEstadoPush('No se pudo guardar el token de notificaciones: ' + error.message);
+        });
+      });
+      await PushNotifications.addListener('registrationError', error => {
+        informarEstadoPush('No se pudieron registrar las notificaciones: ' + error.error);
+      });
+      await PushNotifications.addListener('pushNotificationReceived', async notification => {
+        if (!LocalNotifications) return;
+        try {
+          await LocalNotifications.schedule({
+            notifications: [{
+              id: Math.floor(Date.now() % 2147483647),
+              title: notification.title || 'A Tiempo',
+              body: notification.body || 'Tenés una actualización de tu servicio.',
+              schedule: { at: new Date(Date.now() + 1000) }
+            }]
+          });
+        } catch (error) {
+          informarEstadoPush('No se pudo mostrar la notificación: ' + error.message);
+        }
+      });
+      await PushNotifications.addListener('pushNotificationActionPerformed', () => cargar());
+      pushListenersInstalados = true;
+    }
+
+    const permission = await PushNotifications.requestPermissions();
+    if (permission.receive !== 'granted') {
+      informarEstadoPush('Permití las notificaciones en el teléfono para recibir avisos de pedidos.');
+      return false;
+    }
+    if (capacitor.getPlatform() === 'android') {
+      await PushNotifications.createChannel({
+        id: 'avisos_pedidos',
+        name: 'Avisos de pedidos',
+        description: 'Asignaciones, cambios y recordatorios de retiro.',
+        importance: 5
+      });
+    }
+    await PushNotifications.register();
+    if (pushToken) await guardarTokenPush(pushToken);
+    return true;
+  } catch (error) {
+    informarEstadoPush('No se pudieron habilitar las notificaciones: ' + (error.message || String(error)));
+    return false;
+  }
+}
+
+async function enviar() {
+  if (!conectado || !pos) return;
+  if (esNativo && Date.now() - pos.timestamp > 120000) {
+    const st = $('#st');
+    if (st) st.textContent = 'Esperando una ubicación reciente…';
+    return;
+  }
+  if (esNativo) {
+    const ahora = Date.now();
+    if (ahora - ultimoEnvioUbicacionAndroid < INTERVALO_ENVIO_UBICACION_ANDROID) return;
+    ultimoEnvioUbicacionAndroid = ahora;
+  }
+  if (envioEnCurso) {
+    envioPendiente = true;
+    return;
+  }
+  envioEnCurso = true;
+  let resolverEnvio;
+  envioActual = new Promise(resolve => {
+    resolverEnvio = resolve;
+  });
+  try {
+    const { error } = await db.rpc('actualizar_ubicacion', {
+      p_lat: pos.latitude,
+      p_lng: pos.longitude,
+      p_conectado: true
+    });
+    const st = $('#st');
+    if (st) st.textContent = error
+      ? 'No se pudo enviar la ubicación: ' + error.message
+      : 'Conectado · ubicación enviada ' + new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  } catch (error) {
+    const st = $('#st');
+    if (st) st.textContent = 'No se pudo enviar la ubicación: ' + (error.message || String(error));
+  } finally {
+    envioEnCurso = false;
+    resolverEnvio();
+    envioActual = null;
+    if (envioPendiente && conectado) {
+      envioPendiente = false;
+      enviar();
+    }
+  }
+}
+
+/*async function conectar() {
+  const boton = $('#con'), estado = $('#st');
+  if (boton) boton.disabled = true;
+  if (esNativo) ultimoEnvioUbicacionAndroid = 0;
+  try {
+    if (esNativo) {
+      if (!BackgroundGeolocation || !LocalNotifications) throw new Error('Faltan los plugins nativos de ubicación o notificaciones.');
+      const { display } = await LocalNotifications.requestPermissions();
+      if (display !== 'granted') throw new Error('Permití las notificaciones para mantener visible el seguimiento.');
+      watch = await BackgroundGeolocation.addWatcher({
+        backgroundTitle: 'A Tiempo · ubicación activa',
+        backgroundMessage: 'Tu ubicación se comparte mientras estás conectado. Desconectate desde la app para detenerla.',
+        requestPermissions: true,
+        stale: false,
+        distanceFilter: 0
+      }, (location, error) => {
+        registrarCallbackUbicacion();
+        if (error) {
+          const actual = $('#st');
+          if (actual) actual.textContent = 'No se pudo obtener la ubicación: ' + error.message;
+          return;
+        }
+        if (!location) return;
+        pos = {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          timestamp: location.time || Date.now()
+        };
+        enviar();
+      });
+    } else {
+      if (!navigator.geolocation) throw new Error('Este dispositivo no permite usar la ubicación.');
+      watch = navigator.geolocation.watchPosition(p => {
+        pos = { ...p.coords, timestamp: p.timestamp };
+        enviar();
+      }, e => {
+        const actual = $('#st');
+        if (actual) actual.textContent = 'No se pudo obtener la ubicación: ' + e.message;
+      }, { enableHighAccuracy: true });
+    }
+    if (!esNativo) envio = setInterval(enviar, 10000);
+    conectado = true;
+    localStorage.setItem(claveConexion(miRepartidorId), 'true');
+    if (boton) { boton.textContent = 'Desconectarme'; boton.classList.add('on'); }
+    if (estado) estado.textContent = 'Buscando ubicación…';
+    if (!esNativo && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => lock = l).catch(() => {});
+  } catch (error) {
+    if (esNativo) {
+      try {
+        const modulo = window.TSBG;
+        const BG = modulo && (modulo.default || modulo.BackgroundGeolocation);
+        if (BG) await BG.stop();
+        await db.rpc('revocar_token_ubicacion');
+        await db.rpc('actualizar_ubicacion', { p_conectado: false });
+      } catch (limpiezaError) {
+        console.warn('No se pudo limpiar el seguimiento después de un error.', limpiezaError);
+      }
+      if (miRepartidorId) localStorage.removeItem(claveConexion(miRepartidorId));
+    }
+    if (estado) estado.textContent = error.message || 'No se pudo iniciar el seguimiento.';
+  } finally {
+    if (boton) boton.disabled = false;
+  }
+}
+
+async function desconectar() {
+  if (!conectado) return;
+  try {
+    if (esNativo && watch) await BackgroundGeolocation.removeWatcher({ id: watch });
+    else if (watch !== null) navigator.geolocation.clearWatch(watch);
+  } catch (error) {
+    const estado = $('#st');
+    if (estado) estado.textContent = 'No se pudo detener el seguimiento: ' + (error.message || String(error));
+    return;
+  }
+  clearInterval(envio);
+  watch = null; conectado = false; pos = null;
+  envioPendiente = false;
+  if (lock) lock.release().catch(() => {}); lock = null;
+  if (envioActual) await envioActual;
+  let error;
+  try {
+    ({ error } = await db.rpc('actualizar_ubicacion', { p_conectado: false }));
+  } catch (fallo) {
+    error = fallo;
+  }
+  const b = $('#con');
+  if (b) { b.textContent = 'Conectarme'; b.classList.remove('on'); }
+  if (error) {
+    const estado = $('#st');
+    if (estado) estado.textContent = 'Se detuvo el seguimiento, pero no se pudo actualizar el estado: ' + (error.message || String(error));
+    return;
+  }
+  localStorage.removeItem(claveConexion(miRepartidorId));
+  const estado = $('#st'); if (estado) estado.textContent = 'Desconectado';
+}
+*/
+// ---------- Historial de entregas por día (hora local del teléfono, Argentina) ----------
+const fechaISOLocal = fecha => {
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0'), dia = String(fecha.getDate()).padStart(2, '0');
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
+};
+const diaAnteriorISO = iso => {
+  const [anio, mes, dia] = iso.split('-').map(Number);
+  return fechaISOLocal(new Date(anio, mes - 1, dia - 1));
+};
+const horaCorta = valor => new Date(valor).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+const fechaLarga = iso => {
+  const [anio, mes, dia] = iso.split('-').map(Number);
+  return new Date(anio, mes - 1, dia).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+};
+const historial = { pestana: 'hoy', otroDia: null, hoy: [], ayer: [], otro: [], error: '' };
+
+async function traerEntregas(desde, hasta) {
+  const { data, error } = await db.rpc('historial_entregas_repartidor', { p_desde: desde, p_hasta: hasta });
+  if (error) throw error;
+  return data || [];
+}
+
+async function abrirHistorial(vista) {
+  vista.innerHTML = '<h2>Historial</h2><p class="mut">Cargando entregas…</p>';
+  historial.error = '';
+  const hoy = fechaISOLocal(new Date()), ayer = diaAnteriorISO(hoy);
+  try {
+    const filas = await traerEntregas(ayer, hoy);
+    historial.hoy = filas.filter(x => fechaISOLocal(new Date(x.entregado_at)) === hoy);
+    historial.ayer = filas.filter(x => fechaISOLocal(new Date(x.entregado_at)) === ayer);
+    if (historial.pestana === 'otro' && historial.otroDia) historial.otro = await traerEntregas(historial.otroDia, historial.otroDia);
+  } catch (error) {
+    historial.error = error.message || String(error);
+  }
+  if (vistaActual === 'historial') pintarHistorial();
+}
+
+function pintarHistorial() {
+  const vista = $('#vista');
+  if (!vista || vistaActual !== 'historial') return;
+  const hoy = fechaISOLocal(new Date());
+  const lista = historial.pestana === 'hoy' ? historial.hoy : historial.pestana === 'ayer' ? historial.ayer : historial.otro;
+  const pestanas = [['hoy', `Hoy (${historial.hoy.length})`], ['ayer', `Ayer (${historial.ayer.length})`], ['otro', 'Elegir día']];
+  const titulo = historial.pestana === 'hoy' ? fechaLarga(hoy)
+    : historial.pestana === 'ayer' ? fechaLarga(diaAnteriorISO(hoy))
+    : historial.otroDia ? fechaLarga(historial.otroDia) : 'Elegí un día en el calendario';
+  const filas = lista.map(x => `<article class="entrega-item"><div><b>${x.tipo === 'pedido' ? 'Pedido' : 'Solicitud'} #${esc(x.numero)} · ${esc(x.local_nombre || 'Local')}</b>
+      ${x.direccion ? `<span class="mut">${esc(x.direccion)}</span>` : ''}</div><time datetime="${esc(x.entregado_at)}">${esc(horaCorta(x.entregado_at))}</time></article>`).join('');
+  const sinDia = historial.pestana === 'otro' && !historial.otroDia;
+  vista.innerHTML = `<h2>Historial</h2>
+    <div class="hist-tabs" role="tablist" aria-label="Día">${pestanas.map(([id, texto]) =>
+      `<button type="button" role="tab" class="${historial.pestana === id ? 'on' : ''}" aria-selected="${historial.pestana === id}" data-pestana="${id}">${texto}</button>`).join('')}</div>
+    ${historial.pestana === 'otro' ? `<div class="hist-dia"><label for="hist-dia" style="margin:0">Día</label><input type="date" id="hist-dia" max="${hoy}" value="${esc(historial.otroDia || '')}"></div>` : ''}
+    ${historial.error ? `<p class="err">${esc(historial.error)}</p>` : ''}
+    <p class="mut" style="text-transform:capitalize">${esc(titulo)}</p>
+    ${sinDia ? '' : `<p><b>${lista.length}</b> ${lista.length === 1 ? 'entrega' : 'entregas'}</p>`}
+    ${sinDia ? '' : (filas || '<div class="vacio">No hay entregas registradas este día.</div>')}`;
+  vista.querySelectorAll('[data-pestana]').forEach(b => b.onclick = () => {
+    historial.pestana = b.dataset.pestana;
+    pintarHistorial();
+  });
+  const selector = $('#hist-dia');
+  if (selector) selector.onchange = async e => {
+    historial.otroDia = e.target.value || null;
+    historial.error = '';
+    historial.otro = [];
+    if (historial.otroDia) {
+      try { historial.otro = await traerEntregas(historial.otroDia, historial.otroDia); }
+      catch (error) { historial.error = error.message || String(error); }
+    }
+    pintarHistorial();
+  };
+}
+
+let suscripcionHttp = null;
+
+async function iniciarSeguimientoNativo() {
+  const modulo = window.TSBG;
+  const BG = modulo && (modulo.default || modulo.BackgroundGeolocation);
+  if (!BG) throw new Error('Falta el plugin de ubicación (bg-geolocation.js).');
+
+  try {
+    await BG.stop();
+  } catch (error) {
+    throw new Error('No se pudo limpiar el seguimiento anterior: ' + (error.message || String(error)));
+  }
+  await db.rpc('revocar_token_ubicacion');
+
+  const { data: token, error } = await db.rpc('emitir_token_ubicacion');
+  if (error || !token) throw new Error('No se pudo preparar el envío de ubicación: ' + (error ? error.message : 'sin token'));
+
+  if (!suscripcionHttp) {
+    suscripcionHttp = BG.onHttp(r => {
+      const st = $('#st'); if (!st) return;
+      const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+      st.textContent = r.success ? 'Conectado · ubicación enviada ' + hora : 'Error al enviar (' + r.status + '): ' + String(r.responseText || '').slice(0, 80) + ' ' + hora;
+    });
+  }
+  await BG.ready({
+    reset: false,
+    geolocation: { distanceFilter: 0, locationUpdateInterval: 30000, fastestLocationUpdateInterval: 15000 },
+    activity: { disableStopDetection: true },
+    http: {
+      url: SUPABASE_URL + '/functions/v1/ubicacion',
+      method: 'POST',
+      autoSync: true,
+      headers: { Authorization: 'Bearer ' + token }
+    },
+    persistence: { maxDaysToPersist: 1 },
+    app: {
+      stopOnTerminate: false,
+      startOnBoot: false,
+      notification: { title: 'A Tiempo · ubicación activa', text: 'Tu ubicación se comparte mientras estás conectado.' }
+    }
+  });
+
+  await BG.setConfig({ http: { headers: { Authorization: 'Bearer ' + token } } });
+  
+  await BG.start();
+}
+
+async function conectar() {
+  const boton = $('#con'), estado = $('#st');
+  if (boton) boton.disabled = true;
+  if (esNativo && !(await avisoSegundoPlano())) { if (boton) boton.disabled = false; return; }
+  try {
+    if (esNativo) {
+      if (!LocalNotifications) throw new Error('Faltan los plugins nativos de notificaciones.');
+      const { display } = await LocalNotifications.requestPermissions();
+      if (display !== 'granted') throw new Error('Permití las notificaciones para mantener visible el seguimiento.');
+      await iniciarSeguimientoNativo();
+    } else {
+      if (!navigator.geolocation) throw new Error('Este dispositivo no permite usar la ubicación.');
+      watch = navigator.geolocation.watchPosition(p => { pos = p.coords; enviar(); }, e => {
+        const mensaje = 'No se pudo obtener la ubicación: ' + e.message;
+        desconectar().finally(() => {
+          const actual = $('#st');
+          if (actual) actual.textContent = mensaje;
+        });
+      }, { enableHighAccuracy: true });
+      envio = setInterval(enviar, 10000);
+      if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => lock = l).catch(() => {});
+    }
+    conectado = true;
+    localStorage.setItem(claveConexion(miRepartidorId), 'true');
+    if (boton) { boton.textContent = 'Desconectarme'; boton.classList.add('on'); }
+    if (estado) estado.textContent = 'Buscando ubicación…';
+    cargar().catch(() => {});
+  } catch (error) {
+    if (estado) estado.textContent = error.message || 'No se pudo iniciar el seguimiento.';
+  } finally {
+    if (boton) boton.disabled = false;
+  }
+}
+
+async function desconectar() {
+  try {
+    if (esNativo) {
+      const modulo = window.TSBG;
+      const BG = modulo && (modulo.default || modulo.BackgroundGeolocation);
+      if (BG) await BG.stop();
+      if (suscripcionHttp) { try { suscripcionHttp.remove(); } catch (e) {} suscripcionHttp = null; }
+      await db.rpc('revocar_token_ubicacion');
+    } else if (watch !== null) {
+      navigator.geolocation.clearWatch(watch);
+    }
+  } catch (error) {
+    const estado = $('#st');
+    if (estado) estado.textContent = 'No se pudo detener el seguimiento: ' + (error.message || String(error));
+    return;
+  }
+  clearInterval(envio);
+  watch = null; conectado = false; pos = null;
+  if (lock) lock.release().catch(() => {}); lock = null;
+  const { error: estadoError } = await db.rpc('actualizar_ubicacion', { p_conectado: false });
+  if (miRepartidorId) localStorage.removeItem(claveConexion(miRepartidorId));
+  const b = $('#con'); if (b) { b.textContent = 'Conectarme'; b.classList.remove('on'); $('#st').textContent = 'Desconectado'; }
+  if (miRepartidorId) cargar().catch(() => {});
+  if (estadoError) {
+    const estado = $('#st');
+    if (estado) estado.textContent = 'Se detuvo el seguimiento, pero no se pudo actualizar el estado: ' + estadoError.message;
+  }
+}
+
+function tarjetaSolicitud(x, disponibilidad) {
+  const c = x.comercios || {}, anterior = x.repartidor_anterior || {},
+    relevo = x.punto_objetivo_tipo === 'traspaso',
+    enLocal = x.estado === 'asignado' && !relevo && !!x.llego_local_at,
+    chip = x.estado === 'retirado' ? ['En recorrido', 'recorrido'] : relevo ? ['Relevo de emergencia', 'relevo'] : enLocal ? ['En el local', 'local'] : ['Asignado', 'asignado'],
+    dirComercio = String(x.direccion || '').trim(), dirRepartidor = String(x.direccion_repartidor || '').trim(),
+    direccionEntrega = dirComercio || dirRepartidor,
+    telComercio = String(c.telefono || '').replace(/[^\d+]/g, ''),
+    telCliente = String(x.cliente_telefono || '').replace(/[^\d+]/g, ''),
+    telAnterior = String(anterior.telefono || '').replace(/[^\d+]/g, '');
+
+  let accion;
+  if (x.estado === 'retirado') accion = { clave: 'entrega', rpc: 'finalizar_solicitud_repartidor', texto: 'Entregué', aviso: '¿Confirmás que entregaste el pedido?', siempre: true };
+  else if (relevo) accion = { clave: 'relevo', rpc: 'confirmar_retiro_solicitud_repartidor', texto: 'Confirmar relevo', aviso: '¿Confirmás que recibiste el relevo?' };
+  else if (!x.llego_local_at) accion = { clave: 'local', rpc: 'avisar_llegada_solicitud_repartidor', texto: 'Estoy en el local', aviso: '¿Avisamos que llegaste al local?', llegada: true };
+  else accion = { clave: 'retiro', rpc: 'confirmar_retiro_solicitud_repartidor', texto: 'Retiré el pedido', aviso: '¿Confirmás que retiraste el pedido?' };
+
+  // Navegar: antes del retiro va al local (o al punto del relevo); después, a la dirección de entrega si existe
+  const destino = x.estado === 'retirado'
+    ? (direccionEntrega ? { direccion: direccionEntrega } : null)
+    : { lat: x.punto_objetivo_lat, lng: x.punto_objetivo_lng };
+  const enlace = destino ? enlaceNavegacion(destino) : '';
+  const telefono = relevo ? telAnterior : (x.estado === 'retirado' && telCliente ? telCliente : telComercio);
+  const quien = relevo ? 'Llamar' : (x.estado === 'retirado' && telCliente ? 'Llamar' : 'Llamar');
+  const borrador = borradores.has(x.id) ? borradores.get(x.id) : dirRepartidor;
+
+  const filaRetiro = `<div class="fila"><span class="punto"></span><div class="fila-txt"><b>${relevo ? 'Punto de encuentro (relevo)' : esc(c.nombre || 'Local')}</b>
+      <span>${relevo ? `Recibí el pedido${anterior.nombre ? ' de ' + esc(anterior.nombre) : ''}` : esc(c.direccion || 'Dirección no cargada')}</span></div></div>`;
+  const filaEntrega = relevo ? '' : `<div class="fila"><span class="punto entrega"></span><div class="fila-txt"><b>Entrega</b>
+      ${dirComercio
+        ? `<span class="dir">${esc(dirComercio)}</span>`
+        : `<form class="dir-form" data-dir="${x.id}"><input name="dir" maxlength="200" autocomplete="off" placeholder="Dirección de entrega (opcional)" aria-label="Dirección de entrega (opcional)" value="${esc(borrador)}"><button class="btn" type="submit">Guardar</button></form><p class="dir-ok" data-dir-ok="${x.id}" role="status" aria-live="polite"></p>`}
+      </div></div>`;
+
+  const ceder = disponibilidad && disponibilidad.error
+    ? `<p class="err">${esc(disponibilidad.error.message)}</p>`
+    : `<button class="lnk lnk-chico" data-ceder="${x.id}" ${disponibilidad && disponibilidad.puede ? '' : 'disabled'}>${disponibilidad && disponibilidad.puede ? (x.estado === 'retirado' ? 'Ceder por emergencia' : 'Ceder pedido') : 'Sin reemplazo o ubicación reciente'}</button>`;
+
+  return `<article class="sol"><div class="sol-cab"><b>Solicitud #${x.numero}</b><span class="chip chip-${chip[1]}">${chip[0]}</span></div>
+    ${filaRetiro}${filaEntrega}
+    <div class="acc-fila"><button class="principal ${accion.clave}" data-accion="${accion.clave}" data-id="${x.id}">${accion.texto}</button>
+      ${enlace ? `<a class="sec" target="_blank" rel="noopener" href="${esc(enlace)}"><span aria-hidden="true"><span class="material-symbols-outlined">location_on</span></span>Navegar</a>` : '<span class="sec off"><span aria-hidden="true"><span class="material-symbols-outlined">location_on</span></span>Navegar</span>'}
+      ${telefono ? `<a class="sec" href="tel:${telefono}"><span aria-hidden="true"><span class="material-symbols-outlined">call</span></span>${quien}</a>` : '<span class="sec off"><span aria-hidden="true"><span class="material-symbols-outlined">call</span></span>Llamar</span>'}</div>
+    ${accion.llegada ? `<button class="lnk lnk-chico" data-retiro-directo="${x.id}">Ya retiré el pedido</button>` : ''}
+    ${ceder}</article>`;
+}
+
+const ACCIONES = {
+  local: { rpc: 'avisar_llegada_solicitud_repartidor', aviso: '¿Avisamos que llegaste al local?', refrescarUbicacion: false },
+  retiro: { rpc: 'confirmar_retiro_solicitud_repartidor', aviso: '¿Confirmás que retiraste el pedido?', refrescarUbicacion: true },
+  relevo: { rpc: 'confirmar_retiro_solicitud_repartidor', aviso: '¿Confirmás que recibiste el relevo?', refrescarUbicacion: true },
+  entrega: { rpc: 'finalizar_solicitud_repartidor', aviso: '¿Confirmás que entregaste el pedido?', siempre: true, refrescarUbicacion: true }
+};
+
+async function ejecutarAccionSolicitud(boton, accion) {
+  if ((accion.siempre || preferencias.confirmarEstados) && !confirm(accion.aviso)) return;
+  boton.disabled = true;
+  const { error } = await db.rpc(accion.rpc, { p_solicitud: boton.dataset.id });
+  if (error) { alert(error.message); boton.disabled = false; return; }
+  await cargar();
+  if (accion.refrescarUbicacion) await enviar();
+}
+
+async function cargar() {
+  const [solicitudes, pedidos] = await Promise.all([
+    db.from('solicitudes_repartidor').select('*, comercios(nombre,direccion,telefono,lat,lng), repartidor_anterior:repartidores!solicitudes_repartidor_traspaso_desde_fkey(nombre,telefono)')
+      .in('estado', ['asignado', 'retirado']).order('created_at'),
+    db.from('pedidos').select('*, comercios(nombre,direccion,telefono,lat,lng)')
+      .in('estado', Object.keys(SIG)).order('created_at')
+  ]);
+  const serviciosBox = $('#servicios'), box = $('#ped'), seccionPedidos = $('#ped-seccion');
+  if (!serviciosBox || !box || !seccionPedidos) return;
+
+  if (solicitudes.error) {
+    serviciosBox.innerHTML = `<p class="err">${esc(solicitudes.error.message)}</p>`;
+  } else {
+    const todos = solicitudes.data || [],
+      asignados = todos.filter(x => x.repartidor_id === miRepartidorId),
+      relevosPendientes = todos.filter(x => x.repartidor_traspaso_desde === miRepartidorId && x.repartidor_id !== miRepartidorId),
+      ids = asignados.map(x => x.id);
+    if (solicitudesVistas && ids.some(i => !solicitudesVistas.includes(i)) && navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    solicitudesVistas = ids;
+
+    const disponibilidad = await Promise.all(asignados.map(async x => {
+      const { data, error } = await db.rpc('puede_ceder_solicitud_repartidor', { p_solicitud: x.id });
+      return { id: x.id, puede: data, error };
+    }));
+
+    // Si el repartidor está escribiendo una dirección, no se redibuja para no borrarle lo escrito
+    const activo = document.activeElement;
+    const escribiendo = !!(activo && activo.matches && activo.matches('input') && activo.closest && activo.closest('#servicios'));
+    if (!escribiendo) {
+      serviciosBox.innerHTML = asignados.map(x => tarjetaSolicitud(x, disponibilidad.find(y => y.id === x.id))).join('')
+        + relevosPendientes.map(x => {
+          const enlace = enlaceNavegacion({ lat: x.punto_objetivo_lat, lng: x.punto_objetivo_lng });
+          return `<article class="sol"><div class="sol-cab"><b>Relevo pendiente · Solicitud #${x.numero}</b><span class="chip chip-relevo">Esperando relevo</span></div>
+            <p>El nuevo repartidor debe confirmar el relevo antes de que vuelvas a quedar disponible.</p>
+            ${enlace ? `<a target="_blank" rel="noopener" href="${esc(enlace)}">Ver punto de encuentro</a>` : ''}</article>`;
+        }).join('')
+        || `<div class="vacio">${conectado ? 'Esperando solicitudes. Te avisamos apenas se te asigne una.' : 'Conectate para empezar a recibir solicitudes.'}</div>`;
+
+      serviciosBox.querySelectorAll('[data-accion]').forEach(b => b.onclick = () => ejecutarAccionSolicitud(b, ACCIONES[b.dataset.accion]));
+      serviciosBox.querySelectorAll('[data-retiro-directo]').forEach(b => b.onclick = () => {
+        b.dataset.id = b.dataset.retiroDirecto;
+        ejecutarAccionSolicitud(b, ACCIONES.retiro);
+      });
+      serviciosBox.querySelectorAll('.dir-form').forEach(form => {
+        const id = form.dataset.dir, campo = form.elements.dir, ok = serviciosBox.querySelector(`[data-dir-ok="${id}"]`);
+        campo.oninput = () => borradores.set(id, campo.value);
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const boton = form.querySelector('button');
+          boton.disabled = true;
+          ok.textContent = '';
+          const { error } = await db.rpc('guardar_direccion_entrega_solicitud_repartidor', { p_solicitud: id, p_direccion: campo.value });
+          boton.disabled = false;
+          if (error) { ok.className = 'err dir-ok'; ok.textContent = error.message; return; }
+          borradores.delete(id);
+          ok.className = 'dir-ok';
+          ok.textContent = campo.value.trim() ? 'Dirección guardada ✓' : 'Dirección borrada';
+          cargar();
+        };
+      });
+      serviciosBox.querySelectorAll('[data-ceder]').forEach(b => b.onclick = async () => {
+        let motivo = null;
+        const servicio = asignados.find(x => x.id === b.dataset.ceder);
+        if (servicio && servicio.estado === 'retirado') {
+          motivo = prompt('Motivo de la cesión de emergencia (por ejemplo, falla mecánica):');
+          if (motivo === null || !motivo.trim()) return;
+        } else if (!confirm('¿Ceder esta solicitud al siguiente repartidor disponible?')) return;
+        b.disabled = true;
+        const { error } = await db.rpc('ceder_solicitud_repartidor', { p_solicitud: b.dataset.ceder, p_motivo: motivo });
+        if (error) { alert(error.message); await cargar(); return; }
+        await cargar();
+        await enviar();
+      });
+    }
+  }
+
+  if (pedidos.error) { seccionPedidos.hidden = false; box.innerHTML = `<p class="err">${esc(pedidos.error.message)}</p>`; return; }
+  const data = pedidos.data || [], ids = data.map(x => x.id);
+  if (vistos && ids.some(i => !vistos.includes(i)) && navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  vistos = ids;
+  seccionPedidos.hidden = !data.length;
+  box.innerHTML = data.map(x => {
+    const c = x.comercios || {}, tot = +x.monto_producto + +x.costo_envio,
+      aC = c.lat != null ? c.lat + ',' + c.lng : c.direccion, aX = x.dest_lat != null ? x.dest_lat + ',' + x.dest_lng : x.direccion,
+      maps = a => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(a || ''),
+      telComercio = String(c.telefono || '').replace(/[^\d+]/g, ''),
+      telCliente = String(x.cliente_telefono || '').replace(/[^\d+]/g, ''),
+      mapsOriginal = enlaceMapsDe(x.mensaje_original);
+    return `<article class="card"><b>#${x.numero} · ${esc(c.nombre)}</b> ${x.listo ? '<span class="ok">Listo para retirar</span>' : ''}
+      <p>Retirar en: ${esc(c.direccion || '–')}</p><p>Local: ${telComercio ? `<a href="tel:${telComercio}">${esc(c.telefono)}</a>` : 'Teléfono no cargado'}</p><p>Entregar en: ${esc(x.direccion)}</p>
+      <p>Cliente: ${esc(x.cliente_nombre || '')} ${telCliente ? `<a href="tel:${telCliente}">${esc(x.cliente_telefono)}</a>` : '<span class="mut">Teléfono no informado</span>'}</p>
+      <p class="cobro">${x.cobro === 'efectivo_total' ? 'Cobrar en efectivo: ' + money(x.monto_a_cobrar) + ' (producto + envío)' : x.cobro === 'efectivo_envio' ? 'Cobrar solo el envío en efectivo: ' + money(x.monto_a_cobrar) + '. El producto ya está pagado' : 'Ya está pagado: no cobrar nada'}</p>${x.notas ? `<p>${esc(x.notas)}</p>` : ''}
+      <div class="acc"><span><a target="_blank" rel="noopener" href="${maps(aC)}">Ir al comercio</a> · ${mapsOriginal ? `<a target="_blank" rel="noopener" href="${esc(mapsOriginal)}">Ubicación original</a> · ` : ''}<a target="_blank" rel="noopener" href="${maps(aX)}">Ir al cliente</a></span>
+      <button class="btn" data-id="${x.id}" data-e="${SIG[x.estado][0]}" data-c="${+x.monto_a_cobrar > 0 ? x.monto_a_cobrar : ''}">${SIG[x.estado][1]}</button></div></article>`;
+  }).join('');
+  box.querySelectorAll('[data-id]').forEach(b => b.onclick = async () => {
+    if (b.dataset.e === 'entregado' && b.dataset.c && !confirm('¿Cobraste ' + money(b.dataset.c) + ' en efectivo?')) return;
+    const { error } = await db.rpc('avanzar_pedido', { p_id: b.dataset.id, p_estado: b.dataset.e });
+    error ? alert(error.message) : (cargar(), enviar());
+  });
+}
+
+init().then(() => { window.__appReady = true; })
+  .catch(error => window.mostrarErrorInicio(error && error.message ? error.message : String(error)));
+</script>
+</body>
+</html>
